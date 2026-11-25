@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set esconder_erro_base = true %}
+{% block titulo %}Adicionar{% endblock %}
+{% block conteudo %}
+<h1>Adicionar livro</h1>
+{% if erro %}<div class="aviso erro" role="alert"><p>{{ erro }}</p>
+  {% if duplicado %}<p>
+    {% if duplicado.excluido %}O livro “{{ duplicado.titulo }}” está na <a href="/lixeira">lixeira</a> — restaure-o por lá.
+    {% else %}<a href="/livros/{{ duplicado.id }}">Ver “{{ duplicado.titulo }}”</a>{% endif %}</p>{% endif %}
+</div>{% endif %}
+{% if resultados is not none %}
+<section class="cartao"><h2>Importação da pasta de entrada</h2>
+  {% if resultados %}<ul>{% for r in resultados %}
+    <li>{% if r.ok %}✅ {{ r.arquivo }} → <a href="/livros/{{ r.livro_id }}">{{ r.titulo }}</a>{% else %}❌ {{ r.arquivo }}: {{ r.erro }}{% endif %}</li>
+  {% endfor %}</ul>{% else %}<p>Nenhum arquivo encontrado na pasta de entrada.</p>{% endif %}
+</section>
+{% endif %}
+<section class="cartao">
+  <h2>1. Enviar um arquivo</h2>
+  <form method="post" action="/adicionar/arquivo" enctype="multipart/form-data" class="form">
+    <label>Arquivo ({{ formatos|join(", ")|upper }})
+      <input type="file" name="arquivo" accept=".pdf,.epub,.mobi,.azw3" required></label>
+    <label>ISBN (opcional, ajuda a preencher os dados) <input name="isbn" inputmode="numeric"></label>
+    <div><button type="submit" class="btn primario">Enviar e importar</button></div>
+  </form>
+  <p class="dica">Limite de {{ max_mb }} MB por envio (pelo site, o Cloudflare aceita no máximo 100 MB).
+    Para arquivos maiores, copie-os para a pasta de entrada no PC: <code>{{ entrada_dir }}</code></p>
+  <form method="post" action="/entrada/varrer" class="inline">
+    <button type="submit" class="btn">Importar pasta de entrada agora</button>
+  </form>
+</section>
+<section class="cartao">
+  <h2>2. Só pelo ISBN</h2>
+  <form method="post" action="/adicionar/isbn" class="form">
+    <label>ISBN <input name="isbn" inputmode="numeric" required></label>
+    <div><button type="submit" class="btn primario">Buscar dados</button></div>
+  </form>
+</section>
+<section class="cartao">
+  <h2>3. Cadastro manual (sem arquivo)</h2>
+  {% if erros %}<p class="aviso erro">Corrija os campos destacados.</p>{% endif %}
+  <form method="post" action="/adicionar/manual" class="form">
+    {% include "_form_livro.html" %}
+    <div><button type="submit" class="btn primario">Cadastrar</button></div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}Não encontrado{% endblock %}
+{% block conteudo %}
+<section class="cartao">
+  <h1>Não encontrado</h1>
+  <p>{{ mensagem or "A página procurada não existe." }}</p>
+  <p>Se foi excluído, ele pode estar na <a href="/lixeira">lixeira</a>.</p>
+  <p><a class="btn" href="/">Voltar para os livros</a></p>
+</section>
+{% endblock %}

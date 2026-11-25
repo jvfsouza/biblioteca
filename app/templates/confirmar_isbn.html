@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Confirmar ISBN{% endblock %}
+{% block conteudo %}
+<section class="cartao">
+  <h1>Confirmar dados do ISBN {{ isbn }}</h1>
+  {% if existente %}<p class="aviso erro">Já existe um livro com este ISBN: <a href="/livros/{{ existente.id }}">{{ existente.titulo }}</a>.</p>{% endif %}
+  {% if encontrado %}<p class="aviso ok">Dados encontrados. Revise e confirme.</p>
+  {% else %}<p class="aviso">Não foi possível encontrar dados para este ISBN. Preencha manualmente.</p>{% endif %}
+  <form method="post" action="/adicionar/manual" class="form">
+    {% include "_form_livro.html" %}
+    <div class="acoes"><button type="submit" class="btn primario">Cadastrar</button> <a class="btn" href="/adicionar">Cancelar</a></div>
+  </form>
+</section>
+{% endblock %}

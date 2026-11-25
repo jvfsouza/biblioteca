@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block titulo %}Biblioteca{% endblock %} · Biblioteca</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+{% block topo %}
+<header class="topo">
+  <a class="marca" href="/">Biblioteca</a>
+  {% set atual = request.url.path if request else "" %}
+  <nav class="nav">
+    {% for href, nome in [("/", "Livros"), ("/autores", "Autores"), ("/categorias", "Categorias"), ("/tags", "Tags"),("/adicionar", "Adicionar"), ("/lixeira", "Lixeira"), ("/verificacao", "Verificação")] %}
+    <a href="{{ href }}"{% if atual == href or (href == "/" and atual.startswith("/livros/")) %} aria-current="page"{% endif %}>{{ nome }}</a>
+    {% endfor %}
+    <form method="post" action="/logout" class="inline"><button type="submit" class="btn-link">sair</button></form>
+  </nav>
+</header>
+{% endblock %}
+<main class="conteudo">
+  {% if msg %}<p class="aviso ok" role="status">{{ msg }}</p>{% endif %}
+  {% if erro and not esconder_erro_base %}<p class="aviso erro" role="alert">{{ erro }}</p>{% endif %}
+  {% block conteudo %}{% endblock %}
+</main>
+</body>
+</html>

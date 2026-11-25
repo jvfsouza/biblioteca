@@ -1,0 +1,46 @@
+{% macro paginacao(pag, params, base_url, rotulo="livros") %}
+<nav class="paginacao" aria-label="Paginação">
+  <span class="total">{{ pag.total }} {{ rotulo }}</span>
+  {% if pag.total_paginas > 1 %}
+  {% set atual = pag.pagina %}{% set ultima = pag.total_paginas %}
+  {% if pag.tem_anterior %}
+    <a href="{{ base_url }}{{ url_com(params, pagina=1) }}" title="Primeira página">«</a>
+    <a href="{{ base_url }}{{ url_com(params, pagina=atual - 1) }}" title="Página anterior">‹</a>
+  {% endif %}
+  {% for n in range([1, atual - 2]|max, [ultima, atual + 2]|min + 1) %}
+    {% if n == atual %}<span class="atual" aria-current="page">{{ n }}</span>
+    {% else %}<a href="{{ base_url }}{{ url_com(params, pagina=n) }}">{{ n }}</a>{% endif %}
+  {% endfor %}
+  {% if pag.tem_proxima %}
+    <a href="{{ base_url }}{{ url_com(params, pagina=atual + 1) }}" title="Próxima página">›</a>
+    <a href="{{ base_url }}{{ url_com(params, pagina=ultima) }}" title="Última página">»</a>
+  {% endif %}
+  {% endif %}
+</nav>
+{% endmacro %}
+
+{% macro capa(livro, classe="capa") %}
+{% if livro.tem_capa %}<img class="{{ classe }}" src="/livros/{{ livro.id }}/capa" alt="Capa de {{ livro.titulo }}" loading="lazy">
+{% else %}<div class="{{ classe }} sem-capa" style="--tom: {{ ((livro.id[:2]|int(0, 16)) * 360 / 256)|int }}"><span>{{ livro.titulo }}</span>{% if livro.autores %}<small>{{ livro.autores[0].nome }}</small>{% endif %}</div>{% endif %}
+{% endmacro %}
+
+{% macro cartao_livro(livro) %}
+<article class="livro">
+  <a href="/livros/{{ livro.id }}" tabindex="-1">{{ capa(livro) }}</a>
+  <div class="info">
+    <h2><a href="/livros/{{ livro.id }}">{{ livro.titulo }}</a></h2>
+    {% if livro.autores %}<p class="autores">{{ livro.autores|map(attribute="nome")|join(", ") }}</p>{% endif %}
+    {% if livro.tags %}<p class="etiquetas mini">{% for t in livro.tags %}<a class="etiqueta" style="--tom: {{ t.tom }}" href="/?tag={{ t.nome|urlencode }}">{{ t.nome }}</a>{% endfor %}</p>{% endif %}
+    <p class="meta">{% if livro.ano %}<span>{{ livro.ano }}</span>{% endif %}
+      {% for f in livro.lista_formatos %}<span class="badge">{{ f }}</span>{% else %}<span class="badge vazio">sem arquivo</span>{% endfor %}</p>
+  </div>
+</article>
+{% endmacro %}
+
+{% macro campo(nome, rotulo, valores, erros, tipo="text", obrigatorio=false, dica="") %}
+<label class="{{ 'invalido' if erros.get(nome) }}">{{ rotulo }}{% if obrigatorio %} *{% endif %}
+  <input type="{{ tipo }}" name="{{ nome }}" value="{{ valores.get(nome, '') }}"{% if obrigatorio %} required{% endif %}>
+  {% if dica %}<small>{{ dica }}</small>{% endif %}
+  {% if erros.get(nome) %}<small class="msg-erro">{{ erros[nome] }}</small>{% endif %}
+</label>
+{% endmacro %}

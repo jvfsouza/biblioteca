@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import paginacao %}
+{% block titulo %}Lixeira{% endblock %}
+{% block conteudo %}
+<h1>Lixeira</h1>
+<p class="dica">Itens na lixeira ficam guardados para sempre e podem ser restaurados a qualquer momento. Nada é apagado definitivamente.</p>
+<form method="get" action="/lixeira" class="filtros linha" role="search">
+  <input type="search" name="q" value="{{ params.q }}" placeholder="Buscar na lixeira…" aria-label="Buscar">
+  <button type="submit" class="btn">Buscar</button>
+</form>
+<section class="cartao">
+  <h2>Livros</h2>
+  {{ paginacao(pag, params, base_url) }}
+  {% if pag.itens %}
+  <ul class="lista">{% for livro in pag.itens %}
+    <li><div><strong>{{ livro.titulo }}</strong>{% if livro.autores %} — {{ livro.autores|map(attribute="nome")|join(", ") }}{% endif %}
+      <br><small>Excluído em {{ livro.excluido_em|data_br(true) }}</small></div>
+      <form method="post" action="/lixeira/{{ livro.id }}/restaurar" class="inline"><button type="submit" class="btn">Restaurar</button></form></li>
+  {% endfor %}</ul>
+  {{ paginacao(pag, params, base_url) }}
+  {% else %}<p>Nenhum livro na lixeira.</p>{% endif %}
+</section>
+<section class="cartao">
+  <h2>Formatos removidos individualmente</h2>
+  {% if avulsos %}
+  <ul class="lista">{% for arq, livro in avulsos %}
+    <li><div><span class="badge">{{ arq.formato|upper }}</span>
+      {% if livro %}<a href="/livros/{{ livro.id }}">{{ livro.titulo }}</a>{% else %}{{ arq.nome_original or arq.id }} (sem livro){% endif %}
+      <br><small>{{ arq.tamanho_bytes|tamanho }} · excluído em {{ arq.excluido_em|data_br(true) }}</small></div>
+      <form method="post" action="/arquivos/{{ arq.id }}/restaurar" class="inline"><button type="submit" class="btn">Restaurar</button></form></li>
+  {% endfor %}</ul>
+  {% else %}<p>Nenhum formato avulso na lixeira.</p>{% endif %}
+</section>
+{% endblock %}

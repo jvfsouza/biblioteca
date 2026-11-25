@@ -1,0 +1,8 @@
+{% from "_macros.html" import cartao_livro, paginacao %}
+{% if pag.itens %}
+<p class="contagem-topo">{{ pag.total }} livro{{ "s" if pag.total != 1 }}{% if pag.total_paginas > 1 %} · página {{ pag.pagina }} de {{ pag.total_paginas }}{% endif %}</p>
+<div class="grade">{% for livro in pag.itens %}{{ cartao_livro(livro) }}{% endfor %}</div>
+{{ paginacao(pag, params, base_url) }}
+{% else %}
+<p class="vazio-msg">Nenhum livro encontrado. <a href="/adicionar">Adicionar um livro</a></p>
+{% endif %}

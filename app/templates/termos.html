@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import paginacao %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+<h1>{{ titulo }}</h1>
+<form method="get" action="{{ base_url }}" class="filtros linha" role="search">
+  <input type="search" name="q" value="{{ params.q }}" placeholder="Buscar…" aria-label="Buscar">
+  <button type="submit" class="btn">Buscar</button>
+</form>
+{{ paginacao(pag, params, base_url, rotulo=titulo|lower) }}
+{% if pag.itens %}
+<ul class="termos">{% for obj, n in pag.itens %}
+  <li><a href="/?{{ campo }}={{ obj.nome|urlencode }}"{% if campo == "tag" %} class="etiqueta" style="--tom: {{ obj.tom }}"{% endif %}>{{ obj.nome }}</a> <span class="contagem">{{ n }}</span></li>
+{% endfor %}</ul>
+{{ paginacao(pag, params, base_url, rotulo=titulo|lower) }}
+{% elif campo == "tag" and not params.q %}<p class="vazio-msg">Nenhuma tag ainda. Abra um livro e adicione tags como “lido”, “favorito” ou “faculdade”.</p>
+{% else %}<p>Nada encontrado.</p>{% endif %}
+{% endblock %}

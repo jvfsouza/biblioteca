@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import capa %}
+{% block titulo %}{{ livro.titulo }}{% endblock %}
+{% block conteudo %}
+<article class="detalhe">
+  <div class="detalhe-capa">{{ capa(livro, "capa grande") }}</div>
+  <div class="detalhe-info">
+    <h1>{{ livro.titulo }}</h1>
+    {% if livro.subtitulo %}<p class="subtitulo">{{ livro.subtitulo }}</p>{% endif %}
+    {% if livro.autores %}<p class="autores">{% for a in livro.autores %}<a href="/?autor={{ a.nome|urlencode }}">{{ a.nome }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    <div class="etiquetas" id="tags">
+      {% for t in livro.tags %}
+      <span class="etiqueta" style="--tom: {{ t.tom }}"><a href="/?tag={{ t.nome|urlencode }}">{{ t.nome }}</a><form method="post" action="/livros/{{ livro.id }}/tags/{{ t.id }}/remover" class="inline"><button type="submit" title="Remover tag {{ t.nome }}" aria-label="Remover tag {{ t.nome }}">×</button></form></span>
+      {% endfor %}
+      <form method="post" action="/livros/{{ livro.id }}/tags" class="nova-tag">
+        <input name="tags" list="lista-tags" placeholder="+ tag" aria-label="Adicionar tag" autocomplete="off" maxlength="60">
+        <datalist id="lista-tags">{% for t in todas_tags %}<option value="{{ t.nome }}">{% endfor %}</datalist>
+      </form>
+    </div>
+    <dl class="dados">
+      {% if livro.ano %}<dt>Ano</dt><dd>{{ livro.ano }}</dd>{% endif %}
+      {% if livro.editora %}<dt>Editora</dt><dd>{{ livro.editora }}</dd>{% endif %}
+      {% if livro.isbn %}<dt>ISBN</dt><dd>{{ livro.isbn }}</dd>{% endif %}
+      {% if livro.idioma %}<dt>Idioma</dt><dd><a href="/?idioma={{ livro.idioma|urlencode }}">{{ livro.idioma }}</a></dd>{% endif %}
+      {% if livro.categorias %}<dt>Categorias</dt><dd>{% for cat in livro.categorias %}<a class="tag" href="/?categoria={{ cat.nome|urlencode }}">{{ cat.nome }}</a> {% endfor %}</dd>{% endif %}
+      <dt>Cadastrado em</dt><dd>{{ livro.criado_em|data_br }}</dd>
+    </dl>
+    <div class="acoes">
+      <a class="btn primario" href="/livros/{{ livro.id }}/editar">Editar</a>
+      <form method="post" action="/livros/{{ livro.id }}/excluir" class="inline" onsubmit="return confirm('Mover este livro e seus arquivos para a lixeira?')">
+        <button type="submit" class="btn perigo">Mover livro para a lixeira</button>
+      </form>
+    </div>
+  </div>
+</article>
+{% if livro.sinopse %}<section class="cartao"><h2>Sinopse</h2><p class="sinopse">{{ livro.sinopse }}</p></section>{% endif %}
+<section class="cartao">
+  <h2>Arquivos</h2>
+  {% if arquivos %}
+  <ul class="lista">
+    {% for a in arquivos %}
+    <li>
+      <div><span class="badge">{{ a.formato|upper }}</span> {{ a.tamanho_bytes|tamanho }} · {{ a.criado_em|data_br }}</div>
+      <div class="acoes">
+        <a class="btn primario" href="/arquivos/{{ a.id }}/download">Download</a>
+        <form method="post" action="/arquivos/{{ a.id }}/excluir" class="inline" onsubmit="return confirm('Mover este arquivo para a lixeira?')">
+          <button type="submit" class="btn perigo">Mover para lixeira</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>Este livro ainda não tem arquivos.</p>{% endif %}
+  <form method="post" action="/livros/{{ livro.id }}/arquivos" enctype="multipart/form-data" class="form">
+    <label>Adicionar outro formato ({{ formatos|join(", ")|upper }}, até {{ max_mb }} MB)
+      <input type="file" name="arquivo" accept=".pdf,.epub,.mobi,.azw3" required></label>
+    <div><button type="submit" class="btn">Enviar</button></div>
+  </form>
+</section>
+{% endblock %}

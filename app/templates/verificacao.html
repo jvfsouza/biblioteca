@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Verificação{% endblock %}
+{% block conteudo %}
+<h1>Verificação de consistência</h1>
+<p class="dica">Compara o catálogo, o banco de arquivos e o armazenamento. Apenas relata; nada é alterado.</p>
+<div class="acoes">
+  <a class="btn" href="/verificacao">Verificar de novo</a>
+  <a class="btn" href="/verificacao?hash=1">Verificar com checagem de hash (lento)</a>
+</div>
+<section class="cartao">
+  {% if rel.ok %}<p class="aviso ok">Tudo certo! Nenhum problema encontrado.</p>
+  {% else %}<p class="aviso erro">{{ rel.problemas|length }} problema(s) encontrado(s).</p>{% endif %}
+  <dl class="dados">
+    <dt>Gerado em</dt><dd>{{ rel.gerado_em }}</dd>
+    <dt>Livros com arquivo</dt><dd>{{ rel.total_livros_com_arquivo }}</dd>
+    <dt>Arquivos registrados</dt><dd>{{ rel.total_arquivos }}</dd>
+    <dt>Checagem de hash</dt><dd>{{ "sim" if com_hash else "não" }}</dd>
+  </dl>
+  {% if rel.problemas %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Tipo</th><th>Descrição</th><th>Livro</th><th>Arquivo</th></tr></thead>
+    <tbody>{% for p in rel.problemas %}
+      <tr><td>{{ p.tipo }}</td><td>{{ p.descricao }}</td>
+        <td>{% if p.livro_id %}<a href="/livros/{{ p.livro_id }}">ver livro</a>{% endif %}</td>
+        <td>{{ p.arquivo_id or "" }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endblock %}

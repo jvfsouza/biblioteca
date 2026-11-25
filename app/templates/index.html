@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Livros{% endblock %}
+{% block conteudo %}
+<form method="get" action="/" class="filtros" role="search">
+  <input type="search" name="q" value="{{ params.q }}" placeholder="Procurar por título, autor ou ISBN" aria-label="Buscar"
+         hx-get="/" hx-trigger="keyup changed delay:300ms, search" hx-target="#resultados"
+         hx-include="closest form" hx-push-url="true">
+  {% if tags %}<p class="etiquetas filtro-tags">{% for t in tags %}<a class="etiqueta{% if t.nome == params.tag %} ativa{% endif %}" style="--tom: {{ t.tom }}" href="{{ url_com(params, tag=(None if t.nome == params.tag else t.nome), pagina=None) }}">{{ t.nome }}</a>{% endfor %}</p>{% endif %}
+  <details{% if params.tag or params.autor or params.categoria or params.idioma or params.formato or params.ano_min or params.ano_max or params.sem_arquivo %} open{% endif %}>
+    <summary>filtrar e ordenar</summary>
+    <div class="grade-campos">
+      <label>Autor <input name="autor" value="{{ params.autor }}"></label>
+      <label>Categoria <select name="categoria"><option value="">Todas</option>
+        {% for cat in categorias %}<option value="{{ cat.nome }}"{% if cat.nome == params.categoria %} selected{% endif %}>{{ cat.nome }}</option>{% endfor %}
+        {% if params.categoria and params.categoria not in categorias|map(attribute="nome")|list %}<option selected>{{ params.categoria }}</option>{% endif %}
+      </select></label>
+      <label>Tag <select name="tag"><option value="">Todas</option>
+        {% for t in tags %}<option value="{{ t.nome }}"{% if t.nome == params.tag %} selected{% endif %}>{{ t.nome }}</option>{% endfor %}
+      </select></label>
+      <label>Idioma <select name="idioma"><option value="">Todos</option>
+        {% for i in idiomas %}<option{% if i == params.idioma %} selected{% endif %}>{{ i }}</option>{% endfor %}
+      </select></label>
+      <label>Formato <select name="formato"><option value="">Todos</option>
+        {% for f in formatos %}<option value="{{ f }}"{% if f == params.formato %} selected{% endif %}>{{ f|upper }}</option>{% endfor %}
+      </select></label>
+      <label>Ano de <input type="number" name="ano_min" value="{{ params.ano_min }}"></label>
+      <label>Ano até <input type="number" name="ano_max" value="{{ params.ano_max }}"></label>
+      <label>Ordenar por <select name="ordem">
+        {% for k, v in ordens.items() %}<option value="{{ k }}"{% if k == params.ordem %} selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select></label>
+      <label>Direção <select name="direcao">
+        <option value="asc"{% if params.direcao == "asc" %} selected{% endif %}>Crescente</option>
+        <option value="desc"{% if params.direcao == "desc" %} selected{% endif %}>Decrescente</option>
+      </select></label>
+      <label>Por página <select name="por_pagina">
+        {% for n in por_pagina_opcoes %}<option{% if n == pp %} selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select></label>
+      <label class="check"><input type="checkbox" name="sem_arquivo" value="1"{% if params.sem_arquivo %} checked{% endif %}> Só livros sem arquivo</label>
+    </div>
+  </details>
+  <div class="acoes"><button type="submit" class="btn primario">Buscar</button> <a href="/" class="btn">Limpar</a></div>
+</form>
+<div id="resultados">{% include "_resultados.html" %}</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% from "_macros.html" import campo %}
+{{ campo("titulo", "Título", valores, erros, obrigatorio=true) }}
+{{ campo("subtitulo", "Subtítulo", valores, erros) }}
+{{ campo("autores", "Autores", valores, erros, dica="Separe por vírgula ou ponto e vírgula.") }}
+{{ campo("categorias", "Categorias", valores, erros, dica="Separe por vírgula ou ponto e vírgula.") }}
+{{ campo("tags", "Tags", valores, erros, dica="Suas etiquetas pessoais (ex.: lido, favorito, faculdade). Separe por vírgula.") }}
+<div class="grade-campos">
+{{ campo("isbn", "ISBN", valores, erros) }}
+{{ campo("ano", "Ano", valores, erros, tipo="number") }}
+{{ campo("editora", "Editora", valores, erros) }}
+{{ campo("idioma", "Idioma", valores, erros, dica="Ex.: pt, en, es") }}
+</div>
+<label>Sinopse <textarea name="sinopse" rows="6">{{ valores.get("sinopse", "") }}</textarea></label>
+{{ campo("capa_url", "URL da capa", valores, erros, tipo="url") }}
