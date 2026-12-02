@@ -29,3 +29,13 @@ class Arquivo(BaseArquivos):
     excluido: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     excluido_em: Mapped[datetime | None] = mapped_column(DateTime)
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
+
+
+class ProgressoLeitura(BaseArquivos):
+    """Posição de leitura por arquivo (página do PDF ou CFI do EPUB).
+
+    Tabela nova: `create_all` a cria em bancos existentes sem migração."""
+    __tablename__ = "progresso_leitura"
+    arquivo_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    posicao: Mapped[str] = mapped_column(String(500))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)

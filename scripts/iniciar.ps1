@@ -14,4 +14,6 @@ if (-not (Test-Path ".env")) {
 }
 
 New-Item -ItemType Directory -Force "dados" | Out-Null
+# O uvicorn loga no stderr; com "Stop" o PowerShell 5.1 trataria a 1ª linha como erro e encerraria.
+$ErrorActionPreference = "Continue"
 .\.venv\Scripts\python.exe -m app.cli servir *>> "dados\servidor.log"

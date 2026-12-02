@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ titulo }}</title>
+<style>
+  :root { --fundo: #faf8f3; --texto: #222; --barra: #efece4; --borda: #d8d3c6; }
+  [data-tema="escuro"] { --fundo: #1b1b1d; --texto: #ddd; --barra: #26262a; --borda: #3a3a40; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  header, footer { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem;
+    background: var(--barra); border-color: var(--borda); border-style: solid; border-width: 0 0 1px; }
+  footer { border-width: 1px 0 0; justify-content: space-between; }
+  header h1 { flex: 1; margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  button { font: inherit; color: var(--texto); background: transparent; border: 1px solid var(--borda);
+    border-radius: 6px; padding: .35rem .7rem; min-width: 2.6rem; min-height: 2.4rem; cursor: pointer; }
+  button:disabled { opacity: .4; }
+  #area { flex: 1; position: relative; min-height: 0; }
+  #livro { position: absolute; inset: 0 .5rem; }
+  #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 1rem; text-align: center; }
+  #progresso { font-size: .9rem; font-variant-numeric: tabular-nums; }
+  #sumario { position: absolute; top: 0; left: 0; bottom: 0; width: min(22rem, 85vw); z-index: 10;
+    overflow-y: auto; background: var(--barra); border-right: 1px solid var(--borda); padding: .5rem; }
+  #sumario[hidden] { display: none; }
+  #sumario a { display: block; padding: .45rem .3rem; color: var(--texto); text-decoration: none;
+    border-bottom: 1px solid var(--borda); }
+  #sumario a.sub { padding-left: 1.4rem; font-size: .95em; }
+</style>
+</head>
+<body>
+<header>
+  <button type="button" id="btn-sumario" aria-expanded="false" aria-controls="sumario" title="Sumário">☰</button>
+  <h1>{{ titulo }}</h1>
+  <button type="button" id="btn-menor" title="Diminuir fonte">A-</button>
+  <button type="button" id="btn-maior" title="Aumentar fonte">A+</button>
+  <button type="button" id="btn-tema" title="Alternar tema claro/escuro">◐</button>
+</header>
+<div id="area">
+  <nav id="sumario" hidden aria-label="Sumário"></nav>
+  <div id="livro"></div>
+  <p id="msg">Carregando…</p>
+</div>
+<footer>
+  <button type="button" id="btn-anterior" title="Página anterior (←)">‹ Anterior</button>
+  <span id="progresso" aria-live="polite"></span>
+  <button type="button" id="btn-proximo" title="Próxima página (→)">Próximo ›</button>
+</footer>
+<script src="/static/epubjs/jszip.min.js"></script>
+<script src="/static/epubjs/epub.min.js"></script>
+<script src="/static/leitor-progresso.js"></script>
+<script>
+(function () {
+  "use strict";
+  var ARQUIVO = {{ arquivo.id|tojson }};
+  var CONTEUDO = "/arquivos/" + encodeURIComponent(ARQUIVO) + "/conteudo";
+  var $ = function (id) { return document.getElementById(id); };
+  var msg = $("msg"), progressoEl = $("progresso"), sumario = $("sumario");
+  var progresso = window.ProgressoLeitura(ARQUIVO);
+
+  // Preferências de exibição ficam por dispositivo (localStorage); a posição vai para o servidor.
+  function lerPref(k, padrao) { try { return localStorage.getItem("leitor-epub-" + k) || padrao; } catch (e) { return padrao; } }
+  function gravarPref(k, v) { try { localStorage.setItem("leitor-epub-" + k, v); } catch (e) {} }
+  var fonte = parseInt(lerPref("fonte", "100"), 10) || 100;
+  var tema = lerPref("tema", window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro");
+
+  var book, rendition, prontoLocais = false;
+
+  function aplicarTema() {
+    document.documentElement.dataset.tema = tema;
+    if (rendition) rendition.themes.select(tema);
+  }
+  function aplicarFonte() { if (rendition) rendition.themes.fontSize(fonte + "%"); }
+
+  function atualizarProgresso(loc) {
+    if (!loc || !loc.start) return;
+    var txt = "";
+    if (prontoLocais && book.locations.length()) {
+      txt = Math.round(book.locations.percentageFromCfi(loc.start.cfi) * 100) + "%";
+    } else if (loc.start.displayed) {
+      txt = "pág. " + loc.start.displayed.page + " de " + loc.start.displayed.total + " (capítulo)";
+    }
+    progressoEl.textContent = txt;
+    $("btn-anterior").disabled = !!loc.atStart;
+    $("btn-proximo").disabled = !!loc.atEnd;
+  }
+
+  function montarSumario(itens, nivel) {
+    itens.forEach(function (it) {
+      var a = document.createElement("a");
+      a.href = "#"; a.textContent = (it.label || "").trim() || "—";
+      if (nivel) a.className = "sub";
+      a.addEventListener("click", function (ev) {
+        ev.preventDefault(); rendition.display(it.href); alternarSumario(false);
+      });
+      sumario.appendChild(a);
+      if (it.subitems && it.subitems.length) montarSumario(it.subitems, nivel + 1);
+    });
+  }
+  function alternarSumario(abrir) {
+    if (typeof abrir !== "boolean") abrir = sumario.hidden;
+    sumario.hidden = !abrir;
+    $("btn-sumario").setAttribute("aria-expanded", String(abrir));
+  }
+
+  function anterior() { if (rendition) rendition.prev(); }
+  function proximo() { if (rendition) rendition.next(); }
+  function teclas(ev) {
+    if (ev.key === "ArrowLeft") anterior();
+    else if (ev.key === "ArrowRight") proximo();
+    else if (ev.key === "Escape") alternarSumario(false);
+  }
+  // Swipe horizontal (dentro do iframe do livro e na página).
+  function instalarSwipe(alvo) {
+    var x0 = null, y0 = null;
+    alvo.addEventListener("touchstart", function (e) {
+      x0 = e.changedTouches[0].screenX; y0 = e.changedTouches[0].screenY;
+    }, { passive: true });
+    alvo.addEventListener("touchend", function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].screenX - x0, dy = e.changedTouches[0].screenY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { dx < 0 ? proximo() : anterior(); }
+    }, { passive: true });
+  }
+
+  $("btn-anterior").addEventListener("click", anterior);
+  $("btn-proximo").addEventListener("click", proximo);
+  $("btn-sumario").addEventListener("click", function () { alternarSumario(); });
+  $("btn-menor").addEventListener("click", function () { fonte = Math.max(60, fonte - 10); gravarPref("fonte", fonte); aplicarFonte(); });
+  $("btn-maior").addEventListener("click", function () { fonte = Math.min(250, fonte + 10); gravarPref("fonte", fonte); aplicarFonte(); });
+  $("btn-tema").addEventListener("click", function () { tema = tema === "escuro" ? "claro" : "escuro"; gravarPref("tema", tema); aplicarTema(); });
+  document.addEventListener("keyup", teclas);
+  instalarSwipe($("area"));
+  aplicarTema();
+
+  // Baixa o EPUB inteiro como ArrayBuffer (a URL não termina em .epub; assim o epub.js
+  // não precisa adivinhar o tipo) e busca a posição salva no servidor em paralelo.
+  Promise.all([
+    fetch(CONTEUDO, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.arrayBuffer();
+    }),
+    progresso.carregar(),
+  ]).then(function (res) {
+    book = ePub(res[0]);
+    rendition = book.renderTo("livro", { width: "100%", height: "100%", spread: "auto",
+                                         flow: "paginated" });
+    rendition.themes.register("claro", { body: { color: "#222", background: "#faf8f3" } });
+    rendition.themes.register("escuro", { body: { color: "#ddd", background: "#1b1b1d" },
+                                          "a": { color: "#8ab4f8" } });
+    aplicarTema(); aplicarFonte();
+    rendition.on("keyup", teclas);
+    rendition.on("rendered", function (_sec, view) {
+      if (view && view.document) instalarSwipe(view.document);
+    });
+    rendition.on("relocated", function (loc) {
+      atualizarProgresso(loc);
+      if (loc && loc.start && loc.start.cfi) progresso.salvar(loc.start.cfi);
+    });
+    book.loaded.navigation.then(function (nav) { montarSumario(nav.toc || [], 0); });
+    var inicio = res[1] || undefined;
+    return rendition.display(inicio).catch(function () { return rendition.display(); });
+  }).then(function () {
+    msg.remove();
+    // Percentual do livro inteiro: gerar localizações é custoso, faz depois de exibir.
+    return book.locations.generate(1600).then(function () {
+      prontoLocais = true;
+      atualizarProgresso(rendition.currentLocation());
+    });
+  }).catch(function (e) {
+    msg.textContent = "Não foi possível abrir o livro (" + e.message + ").";
+  });
+})();
+</script>
+</body>
+</html>

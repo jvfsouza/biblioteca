@@ -21,11 +21,14 @@ Ctx = Annotated[Contexto, Depends(ctx)]
 
 # ---------- serialização ----------
 def arquivo_json(a: Arquivo) -> dict:
-    return {
+    d = {
         "id": a.id, "formato": a.formato, "tamanho_bytes": a.tamanho_bytes,
         "nome_original": a.nome_original, "criado_em": a.criado_em.isoformat(),
         "excluido": a.excluido, "download_url": f"/arquivos/{a.id}/download",
     }
+    if a.formato in ("pdf", "epub") and not a.excluido:
+        d["ler_url"] = f"/arquivos/{a.id}/ler"
+    return d
 
 
 def livro_json(l: Livro, arquivos: list[Arquivo] | None = None) -> dict:

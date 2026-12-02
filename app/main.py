@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import asynccontextmanager
 from urllib.parse import quote, urlsplit
 
@@ -36,11 +37,22 @@ def _destino_seguro(proximo: str | None) -> str:
     return proximo
 
 
+# Rotas do leitor isentas do rate limit (um segmento de id, casamento exato).
+_ROTA_CONTEUDO = re.compile(r"/arquivos/[^/]+/(?:conteudo|progresso)")
+FORMATOS_LEITURA = ("pdf", "epub")
+MAX_POSICAO = 500
+
+
 def _verificar_taxa(c: Contexto, request: Request, ip: str) -> tuple[bool, int]:
     """Rate limit em camadas: geral para tudo (menos /static) e mais restrito
     para downloads e uploads. Retorna (limitado, segundos para tentar de novo)."""
     caminho = request.url.path
     if caminho.startswith("/static/") or caminho == "/saude":
+        return False, 0
+    # O leitor faz muitas requisições Range e salva o progresso com frequência: fora do limitador
+    # (continua exigindo sessão no middleware).
+    # Casamento exato (um segmento de id): "/arquivos/x/download/../conteudo" etc. não escapam.
+    if _ROTA_CONTEUDO.fullmatch(caminho):
         return False, 0
     limitadores = [c.taxa_geral]
     if caminho.endswith("/download"):
@@ -165,6 +177,68 @@ def criar_app(config: Config | None = None, contexto: Contexto | None = None) ->
         base = f"{livro.titulo} - {autor}" if autor else (livro.titulo if livro else arq.id)
         return FileResponse(caminho, media_type=TIPOS_MIDIA.get(arq.formato, "application/octet-stream"),
                             filename=f"{nome_arquivo_seguro(base)}.{arq.formato}")
+
+    def _arquivo_leitura(c: Contexto, arquivo_id: str):
+        """Arquivo legível no navegador. `arquivo_para_download` já dá 404 para arquivo
+        excluído ou livro na lixeira; aqui também para formatos sem leitor (MOBI/AZW3)."""
+        try:
+            arq, livro, caminho = c.biblioteca.arquivo_para_download(arquivo_id)
+        except ArquivoNaoEncontrado as e:
+            raise HTTPException(404, "Arquivo não encontrado.") from e
+        if arq.formato not in FORMATOS_LEITURA:
+            raise HTTPException(404, "Leitura disponível só para PDF e EPUB.")
+        return arq, livro, caminho
+
+    @app.get("/arquivos/{arquivo_id}/conteudo")
+    def conteudo(request: Request, arquivo_id: str):
+        """PDF/EPUB inline para o leitor (suporta Range → 206)."""
+        arq, _livro, caminho = _arquivo_leitura(request.app.state.ctx, arquivo_id)
+        if not caminho.is_file():
+            raise HTTPException(410, "O arquivo sumiu do armazenamento. Rode a verificação.")
+        return FileResponse(caminho, media_type=TIPOS_MIDIA[arq.formato],
+                            headers={"Content-Disposition": "inline",
+                                     "Cache-Control": "private, max-age=3600"})
+
+    @app.get("/arquivos/{arquivo_id}/ler")
+    def ler(request: Request, arquivo_id: str):
+        arq, livro, _caminho = _arquivo_leitura(request.app.state.ctx, arquivo_id)
+        titulo = livro.titulo if livro else arq.id
+        if arq.formato == "epub":
+            return templates.TemplateResponse(request, "leitor_epub.html",
+                                              {"arquivo": arq, "titulo": titulo})
+        return RedirectResponse(
+            f"/static/pdfjs/web/viewer.html?file={quote(f'/arquivos/{arq.id}/conteudo', safe='')}"
+            f"&titulo={quote(titulo, safe='')}&arquivo={quote(arq.id, safe='')}", 302)
+
+    # ---------- progresso de leitura (servidor é a fonte da verdade) ----------
+    def _progresso_json(c: Contexto, arquivo_id: str) -> dict:
+        p = c.arquivos.obter_progresso(arquivo_id)
+        return {"posicao": p.posicao if p else None,
+                "atualizado_em": p.atualizado_em.isoformat() if p else None}
+
+    @app.get("/arquivos/{arquivo_id}/progresso")
+    def obter_progresso(request: Request, arquivo_id: str):
+        c: Contexto = request.app.state.ctx
+        _arquivo_leitura(c, arquivo_id)
+        return JSONResponse(_progresso_json(c, arquivo_id), headers={"Cache-Control": "no-store"})
+
+    @app.api_route("/arquivos/{arquivo_id}/progresso", methods=["PUT", "POST"])
+    async def salvar_progresso(request: Request, arquivo_id: str):
+        # Sem token CSRF no projeto: o cookie é SameSite=Lax e aqui exigimos JSON
+        # (um formulário de outro site não consegue enviar application/json sem preflight CORS).
+        c: Contexto = request.app.state.ctx
+        if not request.headers.get("content-type", "").split(";")[0].strip() == "application/json":
+            return JSONResponse({"detail": "Envie application/json."}, 415)
+        try:
+            corpo = await request.json()
+        except ValueError:
+            return JSONResponse({"detail": "JSON inválido."}, 400)
+        posicao = corpo.get("posicao") if isinstance(corpo, dict) else None
+        if not isinstance(posicao, str) or not posicao.strip() or len(posicao) > MAX_POSICAO:
+            return JSONResponse({"detail": f"'posicao' deve ser texto de 1 a {MAX_POSICAO} caracteres."}, 422)
+        _arquivo_leitura(c, arquivo_id)
+        c.arquivos.salvar_progresso(arquivo_id, posicao.strip())
+        return JSONResponse(_progresso_json(c, arquivo_id))
 
     @app.get("/livros/{livro_id}/capa")
     def capa(request: Request, livro_id: str):

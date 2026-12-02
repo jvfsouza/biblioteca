@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.bancos import Bancos
-from app.bancos.arquivos import Arquivo
+from app.bancos.arquivos import Arquivo, ProgressoLeitura
 from app.storage import Storage
 from app.util import agora, novo_id
 
@@ -119,3 +119,19 @@ class ArquivosService:
     def todos(self) -> list[Arquivo]:
         with self.bancos.sessao_arquivos() as s:
             return list(s.scalars(select(Arquivo)))
+
+    # ---------- progresso de leitura ----------
+    def obter_progresso(self, arquivo_id: str) -> ProgressoLeitura | None:
+        with self.bancos.sessao_arquivos() as s:
+            return s.get(ProgressoLeitura, arquivo_id)
+
+    def salvar_progresso(self, arquivo_id: str, posicao: str) -> ProgressoLeitura:
+        with self.bancos.sessao_arquivos() as s:
+            p = s.get(ProgressoLeitura, arquivo_id)
+            if p is None:
+                p = ProgressoLeitura(arquivo_id=arquivo_id, posicao=posicao)
+                s.add(p)
+            p.posicao = posicao
+            p.atualizado_em = agora()
+            s.commit()
+            return p

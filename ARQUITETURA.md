@@ -128,7 +128,8 @@ erDiagram
 
 - `catalogo.db`: `livros`, `autores`, `livro_autor`, `categorias`, `livro_categoria`.
 - `arquivos.db`: `arquivos`. Várias linhas podem ter o mesmo `localizacao_id`
-  (uma por formato: PDF, EPUB...).
+  (uma por formato: PDF, EPUB...). `progresso_leitura` (arquivo_id → posição de leitura:
+  página do PDF ou CFI do EPUB, `atualizado_em`), criada por `create_all` em bancos existentes.
 - A linha pontilhada não é uma chave estrangeira real, porque os bancos são separados.
   Quem garante a ligação é o código e o Verificador.
 
@@ -240,6 +241,8 @@ Por padrão ele só relata; corrigir (apagar órfãos, por exemplo) é uma açã
 | POST | `/livros/{id}/arquivos` | enviar arquivo / novo formato |
 | DELETE | `/arquivos/{id}` | mover um formato para a lixeira |
 | GET | `/arquivos/{id}/download` | baixar |
+| GET | `/arquivos/{id}/conteudo` · `/arquivos/{id}/ler` | leitor no navegador (PDF/EPUB; 404 na lixeira) |
+| GET · PUT/POST | `/arquivos/{id}/progresso` | posição de leitura sincronizada (JSON) |
 | GET | `/lixeira` | listar itens excluídos (paginado) |
 | POST | `/lixeira/{id}/restaurar` | restaurar livro (e seus arquivos) |
 | POST | `/importar` | upload que cria o livro automaticamente |

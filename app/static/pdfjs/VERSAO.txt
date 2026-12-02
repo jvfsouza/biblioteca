@@ -1,0 +1,10 @@
+PDF.js 6.5.438 (build "modern")
+Origem: https://github.com/mozilla/pdf.js/releases/download/v6.5.438/pdfjs-6.5.438-dist.zip
+Removidos: todos os *.map e web/compressed.tracemonkey-pldi-09.pdf.
+
+Patch local (único):
+  web/viewer.html — adicionada, antes de <script src="../build/pdf.mjs">, a linha
+    <script src="../../pdfjs-config.js"></script>
+  que carrega app/static/pdfjs-config.js (rangeChunkSize 1 MiB, disableAutoFetch,
+  disableStream, isEvalSupported=false, locale pt-BR, título da aba via ?titulo=).
+  Ao atualizar o PDF.js, reaplicar essa linha.

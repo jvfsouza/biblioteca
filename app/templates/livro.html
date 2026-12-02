@@ -42,6 +42,7 @@
     <li>
       <div><span class="badge">{{ a.formato|upper }}</span> {{ a.tamanho_bytes|tamanho }} · {{ a.criado_em|data_br }}</div>
       <div class="acoes">
+        {% if a.formato in ("pdf", "epub") and not a.excluido and not livro.excluido %}<a class="btn" href="/arquivos/{{ a.id }}/ler" target="_blank" rel="noopener">Ler</a>{% endif %}
         <a class="btn primario" href="/arquivos/{{ a.id }}/download">Download</a>
         <form method="post" action="/arquivos/{{ a.id }}/excluir" class="inline" onsubmit="return confirm('Mover este arquivo para a lixeira?')">
           <button type="submit" class="btn perigo">Mover para lixeira</button>

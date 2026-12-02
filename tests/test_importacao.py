@@ -152,7 +152,7 @@ def test_separacao_dos_bancos(c, arquivos_dir):
 
     tabelas_arq = {t for (t,) in _linhas(cfg.arquivos_db,
                                           "select name from sqlite_master where type='table'")}
-    assert tabelas_arq == {"arquivos"}
+    assert tabelas_arq == {"arquivos", "progresso_leitura"}
     locs = _linhas(cfg.arquivos_db, "select distinct localizacao_id from arquivos")
     assert locs == [(r1.livro.localizacao_id,)]
     assert _linhas(cfg.arquivos_db, "select count(*) from arquivos") == [(2,)]
